@@ -270,8 +270,8 @@ def verify_permanent_theorems():
         P, S, H, mr = check_matrix_theorems(f"J_{n}", make_barycenter(n), expect_equality=True)
         assert mr == 1
 
-    # Non-barycentric boundary equality C_n = (I_n + P_n)/2 for n = 2..7
-    for n in range(2, 8):
+    # Non-barycentric boundary equality C_n = (I_n + P_n)/2 for n = 3..7
+    for n in range(3, 8):
         P, S, H, mr = check_matrix_theorems(
             f"CycleAvg_{n}", make_cycle_avg(n), expect_equality=True, check_sturm=(n <= 6)
         )
