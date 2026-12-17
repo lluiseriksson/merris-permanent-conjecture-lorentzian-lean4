@@ -1,0 +1,55 @@
+name: Verification CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lean4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan and Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Build Lean 4.36.0 (Init-only, -DwarningAsError=true) and audit axioms
+        working-directory: lean
+        run: |
+          set -euo pipefail
+          lake build MerrisLorentzian AuditAxioms 2>&1 | tee audit.log
+          if grep -Eq '\b(sorry|admit|native_decide)\b' MerrisLorentzian.lean AuditAxioms.lean; then
+            echo "ERROR: forbidden sorry/admit/native_decide found"
+            exit 1
+          fi
+          if grep -Eq 'Classical\.choice|sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler' audit.log; then
+            echo "ERROR: disallowed axiom found in audit.log"
+            exit 1
+          fi
+          echo "LEAN4_AXIOM_AUDIT_CLEAN"
+
+  python-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install verification dependencies
+        run: python -m pip install --upgrade pip sympy mpmath pytest
+
+      - name: Layer 2 - Zero-float exact-Q and SymPy verification
+        run: python verify/verify_zero_float.py
+
+      - name: Layer 3 - 50-digit mpmath verification
+        run: python verify/hp_check.py
+
+      - name: Layer 4 - Adversarial pytest suite
+        run: pytest -v -W error tests/test_adversarial.py

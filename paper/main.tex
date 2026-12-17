@@ -1,0 +1,703 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,longtable}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\DeclareMathOperator{\per}{per}
+\DeclareMathOperator{\padj}{padj}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\vol}{vol}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\spn}{span}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\one}{\mathbf{1}}
+
+\title{\textbf{Complete Resolution of Merris's 1973 Permanent Conjecture via a Harmonic-Mean Lorentzian Inequality}}
+\author{Lluis Eriksson}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In 1973, Russell Merris conjectured (catalogued as Conjecture 18 in Minc's monograph \emph{Permanents} and in the Cheon-Wanless 2005 update) that for every $n \times n$ doubly stochastic matrix $A \in \Omega_n$,
+\[
+  n \per(A) \ge \min_{1 \le i \le n} \sum_{j=1}^n \per(A(j \mid i)),
+\]
+where $A(j \mid i)$ denotes the $(n-1)\times(n-1)$ submatrix obtained by deleting row $j$ and column $i$. While the stronger arithmetic-mean conjecture of Holens and Djokovic fails in general (Wanless, 1999), Merris's conjecture remained open in general for $n \ge 5$ (having been proved for $n=3$ by Chang in 1990 and implied at $n=4$ via a sum-of-squares certificate for the $4\times 4$ Holens-Djokovic inequality by He et al., October 2026).
+
+We give a short, elementary, unconditional resolution of Merris's conjecture in all dimensions $n \ge 1$ by establishing a sharper \emph{harmonic-mean Lorentzian inequality}. For any degree-$n$ homogeneous Lorentzian polynomial $f \in \R[z_1,\dots,z_n]$ with $\partial_1\cdots\partial_n f > 0$ and any $z \in \R_{>0}^n$, we prove
+\[
+  \sum_{i=1}^n \frac{z_i\,\partial_1\cdots\partial_n f}{(\partial^{[n]\setminus\{i\}} f)(z)} \ge 1,
+\]
+with equality if and only if the matrix $M(f) = (\partial_k\partial^{[n]\setminus\{i\}} f)_{i,k=1}^n$ has rank $1$. Applied to the permanent polynomial $f_A(z) = \prod_{r=1}^n \sum_{k=1}^n a_{rk} z_k$ (for which our proof is completely self-contained, requiring only an inductive Alexandrov-Egorychev signature lemma), this yields four consequences in every dimension $n \ge 1$: (i) the harmonic-mean permanent inequality $\sum_{i=1}^n \per(A) / \per(a_1,\dots,A\one,\dots,a_n) \ge 1$ for every nonnegative $A$ with $\per(A)>0$, with strict equality rigidity $\rank(A)=1$ for strictly positive $A$; (ii) the universal spectral radius bound $\rho(\padj(A)\,A) \le n \per(A)$ for every $A \in \R_{\ge 0}^{n\times n}$; (iii) an unconditional proof of Merris's 1973 conjecture for all row-stochastic matrices with positive permanent and all doubly stochastic matrices, together with a complete classification of equality cases on $\Omega_n$ (uniquely $A = J_n$ in the positive interior, and non-barycentric boundary equalities such as $\frac{1}{2}(I_n+P_n)$ for all $n \ge 2$); and (iv) analogous harmonic-mean and minimum-replacement inequalities for mixed discriminants of positive semidefinite Hermitian matrices and mixed volumes of convex bodies. Finally, we exhibit an explicit closed-form family $A_m \in \Omega_{3m+5}$ ($m \ge 0$) with entries in $\{0, 1/3, 2/3\}$ demonstrating an exponential $\Theta(2^{n/3}/n^2)$ separation between the failing Holens-Djokovic arithmetic mean (already $543/484 > 1$ at $m=2, n=11$) and the valid harmonic-mean and Merris bounds. All core all-dimension algebraic theorems, concrete $2\times 2$ and $3\times 3$ permanent deductions, and the all-$m$ separation identities are machine-checked in pure-Init Lean 4.36.0 (standard axioms subset of $\{\mathrm{propext}, \mathrm{Quot.sound}\}$), alongside exact rational and 50-digit verification suites.
+\end{abstract}
+
+\noindent\textbf{MSC 2020:} 15A15, 15B51, 52A39, 05A20, 68V20. \\
+\noindent\textbf{Keywords:} permanent, Merris conjecture, Minc Conjecture 18, doubly stochastic matrix, Lorentzian polynomial, Alexandrov inequality, mixed discriminant, mixed volume, Lean 4.
+
+\section{Introduction}
+
+Let $\Omega_n$ denote the Birkhoff polytope of $n \times n$ doubly stochastic matrices, i.e., matrices $A = (a_{ij}) \in \R_{\ge 0}^{n \times n}$ whose row sums and column sums all equal $1$. For $A \in \R^{n\times n}$ and $1 \le i, j \le n$, let $A(j \mid i)$ denote the $(n-1)\times(n-1)$ submatrix obtained by deleting row $j$ and column $i$, with the convention that the permanent of the empty $0 \times 0$ matrix is $1$. Define the \emph{permanental adjugate} $\padj(A) \in \R^{n\times n}$ by
+\[
+  (\padj(A))_{i,j} := \per(A(j \mid i)) \qquad (1 \le i, j \le n),
+\]
+and write $S_i(A) := \sum_{j=1}^n \per(A(j \mid i))$ for the $i$-th column-minor sum, which equals the permanent of the matrix obtained from $A$ by replacing its $i$-th column with the all-ones vector $\one = (1,\dots,1)^T$. Let $\sigma_{n-1}(A) := \sum_{i=1}^n S_i(A) = \sum_{i,j=1}^n \per(A(j \mid i))$ be the sum of all $(n-1)\times(n-1)$ subpermanents of $A$.
+
+In 1973, Russell Merris~\cite{Merris1973} posed the following problem in the \emph{American Mathematical Monthly}, which was subsequently catalogued as \textbf{Conjecture 18} in Henryk Minc's monograph \emph{Permanents}~\cite{Minc1978} and its surveys~\cite{Minc1983,Minc1987}, as well as in the update by Cheon and Wanless~\cite{CheonWanless2005}:
+
+\begin{quote}
+  \emph{For every $A \in \Omega_n$, does the inequality}
+  \begin{equation}\label{eq:merris}
+    n \per(A) \ge \min_{1 \le i \le n} \sum_{j=1}^n \per(A(j \mid i))
+  \end{equation}
+  \emph{hold?}
+\end{quote}
+
+Merris~\cite{Merris1973} observed that~\eqref{eq:merris} is elementary for $n \le 2$ and that replacing $\min$ by $\max$ fails in general. Historically,~\eqref{eq:merris} was closely linked to the stronger arithmetic-mean conjecture of Holens~\cite{Holens1964} and Djokovic~\cite{Djokovic1967}, which asserted that
+\begin{equation}\label{eq:hd}
+  n^2 \per(A) \ge \sigma_{n-1}(A) = \sum_{i=1}^n S_i(A) \qquad (A \in \Omega_n),
+\end{equation}
+or equivalently $n \per(A) \ge \frac{1}{n}\sum_{i=1}^n S_i(A)$. Because the arithmetic mean dominates the minimum,~\eqref{eq:hd} would have implied~\eqref{eq:merris}. However, in 1999 Ian M. Wanless~\cite{Wanless1999} disproved the Holens-Djokovic conjecture~\eqref{eq:hd} in general, showing that $\sigma_{n-1}(A)/(n^2\per(A))$ can exceed $1$ in sufficiently high dimension. That left Merris's conjecture~\eqref{eq:merris} standing on its own as a central open problem in permanent theory~\cite{CheonWanless2005}.
+
+Prior progress on~\eqref{eq:merris} was limited to low dimensions and restricted matrix subclasses. Derek K. Chang~\cite{Chang1990} proved Merris's conjecture for $n = 3$. Udayan and Somasundaram~\cite{UdayanSomasundaram2021} verified~\eqref{eq:merris} for several restricted classes of doubly stochastic matrices while noting that the general case $n \ge 4$ remained open. Very recently, He, Li, Zuo, Zeng, and Yang~\cite{HeEtAl2026} (October 2026) certified the $4\times 4$ Holens-Djokovic inequality~\eqref{eq:hd} via sum-of-squares certificates in Lean 4, which implies~\eqref{eq:merris} at $n = 4$; because~\eqref{eq:hd} fails for larger $n$, no arithmetic-mean strategy can resolve~\eqref{eq:merris} in all dimensions.
+
+\subsection{Why the harmonic mean succeeds where the arithmetic mean fails}
+
+The central insight of this paper is that while the \emph{arithmetic mean} of the column-replacement permanents $S_1(A),\dots,S_n(A)$ can exceed $n\per(A)$ by an exponentially growing factor, their \emph{harmonic mean} is universally bounded above by $n\per(A)$:
+\begin{equation}\label{eq:hm-intro}
+  \frac{n}{\sum_{i=1}^n S_i(A)^{-1}} \le n \per(A) \qquad \Longleftrightarrow \qquad \sum_{i=1}^n \frac{\per(A)}{S_i(A)} \ge 1.
+\end{equation}
+Since the minimum of positive numbers never exceeds their harmonic mean,~\eqref{eq:hm-intro} immediately implies Merris's conjecture~\eqref{eq:merris} in every dimension $n \ge 1$, for all row-stochastic matrices with positive permanent and not merely doubly stochastic ones. Better still,~\eqref{eq:hm-intro} is not an accident of permanents: it is a ten-line consequence of the Lorentzian signature property (at most one positive eigenvalue of every quadratic partial derivative) established in full generality by Branden and Huh~\cite{BrandenHuh2020}, and in the permanent setting it requires only the classical inductive Alexandrov-Egorychev signature theorem~\cite{Alexandrov1938,Egorychev1981,Falikman1981,vanLint1982}.
+
+\subsection{Main results}
+
+For a polynomial $f \in \R[z_1,\dots,z_n]$ and a subset $I \subseteq [n] := \{1,\dots,n\}$, write $\partial^I f := \left(\prod_{j \in I} \partial_j\right) f$, where $\partial_j = \partial/\partial z_j$. When $f$ is homogeneous of degree $n$, each $(n-1)$-st mixed partial derivative $\ell_i(x) := (\partial^{[n]\setminus\{i\}} f)(x)$ is a linear form
+\[
+  \ell_i(x) = \sum_{k=1}^n M_{ik} x_k, \qquad M_{ik} := \partial_k \partial^{[n]\setminus\{i\}} f \qquad (1 \le i, k \le n),
+\]
+whose diagonal entries all equal the multilinear coefficient $P := \partial_1\cdots\partial_n f = M_{ii}$. We denote the $n\times n$ matrix $(M_{ik})$ by $M(f)$.
+
+\begin{theorem}[Harmonic-Mean Lorentzian Inequality and Rank-One Rigidity]\label{thm:lorentzian}
+Let $n \ge 1$, let $f \in \R[z_1,\dots,z_n]$ be a homogeneous degree-$n$ Lorentzian polynomial with $P := \partial_1\cdots\partial_n f > 0$, and let $z \in \R_{>0}^n$. Then $\ell_i(z) = (\partial^{[n]\setminus\{i\}} f)(z) \ge P z_i > 0$ for every $i \in [n]$, and
+\begin{equation}\label{eq:lorentzian-hm}
+  \sum_{i=1}^n \frac{z_i\,\partial_1\cdots\partial_n f}{(\partial^{[n]\setminus\{i\}} f)(z)} = \sum_{i=1}^n \frac{z_i P}{\ell_i(z)} \ge 1.
+\end{equation}
+Moreover, the following three conditions are equivalent:
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+  \item Equality holds in~\eqref{eq:lorentzian-hm} at $z$.
+  \item $M_{ik} = \frac{\ell_i(z)}{\ell_k(z)} P$ for all $1 \le i, k \le n$.
+  \item $\rank(M(f)) = 1$.
+\end{enumerate}
+In particular, if equality holds in~\eqref{eq:lorentzian-hm} at a single point $z \in \R_{>0}^n$, then equality holds identically for every $x \in \R_{>0}^n$.
+\end{theorem}
+
+Specializing Theorem~\ref{thm:lorentzian} to $f_A(z) = \prod_{r=1}^n \sum_{k=1}^n a_{rk} z_k$ (and giving a completely self-contained proof in Section~\ref{sec:perm} via Proposition~\ref{prop:alexandrov}) resolves Merris's 1973 conjecture unconditionally in every dimension and yields a companion Perron-Frobenius spectral radius bound for $\padj(A)\,A$.
+
+\begin{theorem}[Complete Resolution of Merris's 1973 Conjecture, Spectral Radius Bound, and Equality Rigidity]\label{thm:merris}
+Let $n \ge 1$ and let $A = [a_1,\dots,a_n] \in \R_{\ge 0}^{n \times n}$ be any entrywise nonnegative matrix with row-sum vector $r := A\one$. Write $S_i(A; r) := \per(a_1,\dots,a_{i-1}, r, a_{i+1},\dots,a_n) = \sum_{j=1}^n \per(A(j \mid i)) r_j$.
+\begin{enumerate}[label=\textup{(\alph*)},itemsep=3pt]
+  \item \textup{(Harmonic-mean permanent inequality)} Whenever $\per(A) > 0$, every $S_i(A; r) \ge \per(A) > 0$ and
+  \begin{equation}\label{eq:perm-hm}
+    \sum_{i=1}^n \frac{\per(A)}{S_i(A; r)} \ge 1.
+  \end{equation}
+  Equality holds in~\eqref{eq:perm-hm} if and only if $\rank(\padj(A)\,A) = 1$. If $A \in \R_{>0}^{n\times n}$ is strictly positive, then equality holds in~\eqref{eq:perm-hm} if and only if $\rank(A) = 1$.
+  \item \textup{(Universal spectral radius bound)} For every $A \in \R_{\ge 0}^{n\times n}$ (including matrices with $\per(A) = 0$), the spectral radius of $\padj(A)\,A$ satisfies
+  \begin{equation}\label{eq:spectral}
+    \rho(\padj(A)\,A) \le n \per(A).
+  \end{equation}
+  \item \textup{(Merris's 1973 conjecture, Minc Conjecture 18)} For every row-stochastic matrix $A \in \R_{\ge 0}^{n\times n}$ with $\per(A) > 0$, and in particular for every doubly stochastic matrix $A \in \Omega_n$ (where $\per(A) > 0$ holds automatically),
+  \begin{equation}\label{eq:merris-resolved}
+    n \per(A) \ge \min_{1 \le i \le n} \sum_{j=1}^n \per(A(j \mid i)).
+  \end{equation}
+  For $A \in \Omega_n$, the row analogue $n \per(A) \ge \min_{1 \le j \le n} \sum_{i=1}^n \per(A(j \mid i))$ also holds by transposition.
+  \item \textup{(Classification of equality on $\Omega_n$)} For $A \in \Omega_n$, equality holds in~\eqref{eq:merris-resolved} if and only if
+  \begin{equation}\label{eq:merris-eq}
+    \padj(A)\,A = \per(A)\,\one\one^T.
+  \end{equation}
+  If $A \in \Omega_n$ is nonsingular,~\eqref{eq:merris-eq} is equivalent to $\padj(A) = \per(A)\,\one\one^T$. In the positive interior $\Omega_n \cap \R_{>0}^{n\times n}$, equality holds in~\eqref{eq:merris-resolved} if and only if $A = J_n := \frac{1}{n}\one\one^T$. On the boundary $\partial \Omega_n$, non-barycentric equalities exist in every dimension $n \ge 2$: for any $n$-cycle permutation matrix $P_n$, the matrix $C_n := \frac{1}{2}(I_n + P_n) \in \partial\Omega_n$ satisfies $\per(C_n) = 2^{1-n}$ and $\padj(C_n)\,C_n = 2^{1-n}\,\one\one^T$.
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:lorentzian} applies immediately to two further fundamental settings where the generating volume polynomial is Lorentzian: mixed discriminants of positive semidefinite Hermitian matrices and mixed volumes of convex bodies in $\R^n$.
+
+\begin{theorem}[Mixed Discriminants and Mixed Volumes]\label{thm:mixed}
+Let $n \ge 1$ and $z \in \R_{>0}^n$.
+\begin{enumerate}[label=\textup{(\alph*)},itemsep=3pt]
+  \item \textup{(Mixed discriminants)} Let $A_1,\dots,A_n \in \C^{n\times n}$ be positive semidefinite Hermitian matrices with mixed discriminant $D(A_1,\dots,A_n) > 0$, and set $A(z) := \sum_{k=1}^n z_k A_k$. Then
+  \[
+    \sum_{i=1}^n \frac{z_i\,D(A_1,\dots,A_n)}{D(A_1,\dots,A_{i-1}, A(z), A_{i+1},\dots,A_n)} \ge 1.
+  \]
+  In particular, taking $z = \one$ and $A := \sum_{k=1}^n A_k$,
+  \[
+    \min_{1 \le i \le n} D(A_1,\dots,A_{i-1}, A, A_{i+1},\dots,A_n) \le n\,D(A_1,\dots,A_n).
+  \]
+  \item \textup{(Mixed volumes)} Let $K_1,\dots,K_n \subset \R^n$ be nonempty compact convex bodies with mixed volume $V(K_1,\dots,K_n) > 0$, and set $K(z) := \sum_{k=1}^n z_k K_k$ (Minkowski sum). Then
+  \[
+    \sum_{i=1}^n \frac{z_i\,V(K_1,\dots,K_n)}{V(K_1,\dots,K_{i-1}, K(z), K_{i+1},\dots,K_n)} \ge 1.
+  \]
+  In particular, taking $z = \one$ and $K := K_1 + \dots + K_n$,
+  \[
+    \min_{1 \le i \le n} V(K_1,\dots,K_{i-1}, K, K_{i+1},\dots,K_n) \le n\,V(K_1,\dots,K_n).
+  \]
+\end{enumerate}
+\end{theorem}
+
+Finally, to quantify cleanly why Merris's conjecture requires the harmonic mean rather than the arithmetic mean, we construct an explicit one-parameter family of sparse doubly stochastic matrices with entries in $\{0, 1/3, 2/3\}$ whose permanent and every column-minor sum admit exact closed forms.
+
+\begin{theorem}[Closed-Form Exponential Separation Between Arithmetic and Harmonic Means]\label{thm:separation}
+For each integer $m \ge 0$, let $n = 3m + 5$ and partition rows as $R_0 \sqcup R_1 \sqcup \dots \sqcup R_m \sqcup R_{m+1}$ with $|R_0|=\dots=|R_m|=3$, $|R_{m+1}|=2$, and columns as $C_0 \sqcup C_1 \sqcup \dots \sqcup C_m \sqcup C_{m+1}$ with $|C_0|=2$, $|C_1|=\dots=|C_{m+1}|=3$. Define $A_m \in \Omega_{3m+5}$ by setting its nonzero blocks to
+\begin{align*}
+  (R_0, C_0) &= \tfrac{1}{3} J_{3\times 2}, &
+  (R_b, C_{b+1}) &= \tfrac{1}{3} I_3 \quad (0 \le b \le m), \\
+  (R_b, C_b) &= \tfrac{2}{3} I_3 \quad (1 \le b \le m), &
+  (R_{m+1}, C_{m+1}) &= \tfrac{1}{3} J_{2\times 3}.
+\end{align*}
+Then for every integer $m \ge 0$:
+\begin{enumerate}[label=\textup{(\alph*)},itemsep=2pt]
+  \item $\per(A_m) = \dfrac{4^{m+1}}{3^{3m+4}}$.
+  \item Every left-cap column $c \in C_0$ (2 columns) satisfies
+  \[
+    \frac{S_c(A_m)}{\per(A_m)} = 6 - \frac{3}{2^{m+1}},
+  \]
+  and every block column $c \in C_{b+1}$ ($0 \le b \le m$, 3 columns per block) satisfies
+  \[
+    \frac{S_c(A_m)}{\per(A_m)} = 3 \cdot 2^{b+1} + 1 - 2^{b+1-m}.
+  \]
+  \item The arithmetic-mean (Holens-Djokovic) ratio equals
+  \[
+    \frac{\sigma_{n-1}(A_m)}{n^2 \per(A_m)} = \frac{36 \cdot 2^m + 3m - 15 + 3 \cdot 2^{-m}}{(3m+5)^2} = \Theta\!\left(\frac{2^{n/3}}{n^2}\right),
+  \]
+  which strictly exceeds $1$ for every $m \ge 2$ ($n \ge 11$), starting at $\frac{543}{484} \approx 1.1219$ for $m = 2$.
+  \item The Merris minimum-column ratio equals $\dfrac{\min_i S_i(A_m)}{n \per(A_m)} = \dfrac{6 - 3 \cdot 2^{-m-1}}{3m+5} < 1$ and decays as $O(1/n)$.
+  \item The harmonic-mean sum $H(A_m) := \sum_{i=1}^n \dfrac{\per(A_m)}{S_i(A_m)}$ increases strictly from $H(A_0) = \frac{47}{45}$ toward the finite limit
+  \[
+    L_\infty := \frac{1}{3} + \sum_{b=0}^\infty \frac{3}{3 \cdot 2^{b+1} + 1} = 1.235968292640071\dots > 1.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\subsection{Organization}
+
+Section~\ref{sec:prelim} proves the linear-algebraic signature lemma (Lemma~\ref{lem:sig1}) and the self-contained inductive Alexandrov-Egorychev signature proposition for permanents (Proposition~\ref{prop:alexandrov}). Section~\ref{sec:lorentzian} proves Theorem~\ref{thm:lorentzian} and shows via an explicit $3\times 3$ non-Lorentzian tournament matrix (Remark~\ref{rem:tournament}) why pairwise log-concavity $M_{ik} M_{ki} \le P^2$ alone is strictly insufficient. Section~\ref{sec:perm} proves Theorems~\ref{thm:merris} and~\ref{thm:mixed}, including a signed counterexample showing nonnegativity is essential. Section~\ref{sec:sep} proves Theorem~\ref{thm:separation}. Section~\ref{sec:verification} documents our verification pipeline, including an explicit 1-to-1 scope table mapping paper theorems to pure-Init Lean 4.36.0 declarations, and Appendix~\ref{app:tables} collects all exact rational certificate tables.
+
+\section{Signature-One Preliminaries}\label{sec:prelim}
+
+We begin with a linear-algebraic lemma on real symmetric matrices with at most one positive eigenvalue, including its exact kernel characterization at equality.
+
+\begin{lemma}[Signature-One Negativity and Kernel Rigidity]\label{lem:sig1}
+Let $H \in \R^{n\times n}$ be a real symmetric matrix with at most one positive eigenvalue, and let $z \in \R^n$ satisfy $z^T H z > 0$. Then:
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+  \item For every $u \in \R^n$ satisfying $u^T H z = 0$, we have $u^T H u \le 0$.
+  \item If $u \in \R^n$ satisfies $u^T H z = 0$ and $u^T H u = 0$, then $H u = 0$. In particular, if $H$ is nonsingular (inertia $(1, n-1, 0)$), then $u = 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) Suppose for contradiction that $u^T H z = 0$ and $u^T H u > 0$. Then $u$ and $z$ are linearly independent: if $u = \lambda z$, then $0 = u^T H z = \lambda (z^T H z)$ forces $\lambda = 0$, contradicting $u^T H u > 0$. On the $2$-dimensional subspace $W := \spn\{u, z\}$, every nonzero vector $v = \alpha u + \beta z$ satisfies
+\[
+  v^T H v = \alpha^2 (u^T H u) + 2\alpha\beta (u^T H z) + \beta^2 (z^T H z) = \alpha^2 (u^T H u) + \beta^2 (z^T H z) > 0.
+\]
+By the Courant-Fischer min-max theorem, the second largest eigenvalue of $H$ satisfies $\lambda_2(H) \ge \min_{v \in W,\, \|v\|_2=1} v^T H v > 0$, contradicting the hypothesis that $H$ has at most one positive eigenvalue.
+
+(b) Assume $u \in (Hz)^\perp$ and $u^T H u = 0$. For any $w \in (Hz)^\perp$ and any $t \in \R$, the vector $u + tw$ lies in $(Hz)^\perp$, so part~(a) yields
+\[
+  0 \ge (u + tw)^T H (u + tw) = 2t (w^T H u) + t^2 (w^T H w).
+\]
+Dividing by $t > 0$ and letting $t \downarrow 0$ gives $w^T H u \le 0$; replacing $w$ by $-w$ gives $w^T H u = 0$ for every $w \in (Hz)^\perp$. Since $z^T H u = 0$ by hypothesis and $z^T H z > 0$ implies $\R^n = (Hz)^\perp \oplus \R z$, we obtain $x^T H u = 0$ for every $x \in \R^n$, hence $H u = 0$.
+\end{proof}
+
+To keep our resolution of Merris's conjecture completely self-contained (independent of the general theory of Lorentzian polynomials), we include the short inductive proof of the Alexandrov-Egorychev signature property for permanents~\cite{Alexandrov1938,Egorychev1981,vanLint1982}.
+
+\begin{proposition}[Alexandrov-Egorychev Signature for Permanents]\label{prop:alexandrov}
+For any integer $n \ge 2$ and any strictly positive vectors $c^{(1)},\dots,c^{(n-2)} \in \R_{>0}^n$, define the symmetric bilinear form $Q : \R^n \times \R^n \to \R$ by
+\[
+  Q(x, y) := \per(x, y, c^{(1)}, \dots, c^{(n-2)}).
+\]
+Then the symmetric matrix representing $Q$ has exact inertia $(1, n-1, 0)$ (one positive eigenvalue, $n-1$ negative eigenvalues, and trivial kernel $\ker Q = \{0\}$). By continuity, for any nonnegative vectors $c^{(1)},\dots,c^{(n-2)} \in \R_{\ge 0}^n$, the form $Q$ has at most one positive eigenvalue.
+\end{proposition}
+
+\begin{proof}
+We induct on $n \ge 2$. For $n = 2$, $Q(x,y) = x_1 y_2 + x_2 y_1$ has matrix $\left(\begin{smallmatrix} 0 & 1 \\ 1 & 0 \end{smallmatrix}\right)$ with eigenvalues $+1, -1$, hence inertia $(1,1,0)$.
+
+For the inductive step ($n - 1 \to n$, $n \ge 3$), write $C = (c^{(1)},\dots,c^{(n-3)})$ and $c = c^{(n-2)} \in \R_{>0}^n$, and let $G \in \R^{n\times n}$ be the symmetric matrix of $Q$. For each $r \in [n]$ and any $v \in \R^n$, denote by $\hat{v}^{(r)} \in \R^{n-1}$ the vector obtained by deleting coordinate $r$, and by $Q^{(r)}$ the $(n-1)\times(n-1)$ permanent form obtained by deleting row $r$ from $C$. By the induction hypothesis, every $Q^{(r)}$ has exact inertia $(1, n-2, 0)$.
+
+We first show $\ker G = \{0\}$. Let $u \in \ker G$, so $Q(u, y) = 0$ for all $y \in \R^n$. Setting $y = e_r$ (the $r$-th standard basis vector) and expanding along the column $e_r$ gives
+\[
+  0 = Q(u, e_r) = \per(u, e_r, C, c) = Q^{(r)}(\hat{u}^{(r)}, \hat{c}^{(r)}) \qquad (r = 1,\dots,n).
+\]
+Since $C$ and $c$ are strictly positive, $Q^{(r)}(\hat{c}^{(r)}, \hat{c}^{(r)}) > 0$. Applying Lemma~\ref{lem:sig1} to $Q^{(r)}$ yields $Q^{(r)}(\hat{u}^{(r)}, \hat{u}^{(r)}) \le 0$ for every $r \in [n]$, with equality if and only if $\hat{u}^{(r)} = 0$. On the other hand, Laplace expansion of $Q(u, u)$ along the strictly positive column $c$ yields
+\[
+  0 = Q(u, u) = \sum_{r=1}^n c_r\, Q^{(r)}(\hat{u}^{(r)}, \hat{u}^{(r)}) \le 0.
+\]
+Since every $c_r > 0$, each term $Q^{(r)}(\hat{u}^{(r)}, \hat{u}^{(r)})$ must vanish, so $\hat{u}^{(r)} = 0$ for all $r \in [n]$, hence $u = 0$.
+
+Now consider the straight-line homotopy $c^{(j)}(t) := (1-t)\one + t c^{(j)} \in \R_{>0}^n$ for $t \in [0, 1]$, with corresponding symmetric matrices $G(t)$. At $t = 0$, $G(0) = (n-2)!(\one\one^T - I_n)$, whose eigenvalues are $(n-2)!(n-1) > 0$ (multiplicity $1$) and $-(n-2)! < 0$ (multiplicity $n-1$), giving inertia $(1, n-1, 0)$. By the preceding paragraph, $\det G(t) \ne 0$ for every $t \in [0, 1]$. By continuity of the ordered eigenvalues of symmetric matrices (Weyl's inequality), no eigenvalue crosses zero along $[0, 1]$, so $G = G(1)$ has exact inertia $(1, n-1, 0)$.
+
+Finally, for $c^{(1)},\dots,c^{(n-2)} \in \R_{\ge 0}^n$, apply the strict case to $c^{(j)}_\varepsilon := c^{(j)} + \varepsilon\one \in \R_{>0}^n$ ($\varepsilon > 0$); the second largest eigenvalue satisfies $\lambda_2(G_\varepsilon) < 0$, and taking $\varepsilon \downarrow 0$ gives $\lambda_2(G) \le 0$.
+\end{proof}
+
+\section{Proof of the Harmonic-Mean Lorentzian Inequality}\label{sec:lorentzian}
+
+Recall from Branden and Huh~\cite[Definition~2.1 and Theorem~2.25]{BrandenHuh2020} that if $f \in \R[z_1,\dots,z_n]$ is homogeneous of degree $n$ and Lorentzian, then every coefficient of $f$ is nonnegative and, for every $m \in \{0,\dots,n-2\}$ and $j_1,\dots,j_m \in [n]$, the partial derivative $\partial_{j_1}\cdots\partial_{j_m} f$ is again Lorentzian; in particular, for every $1 \le i < k \le n$, the homogeneous quadratic polynomial
+\[
+  g_{ik}(x) := (\partial^{[n]\setminus\{i,k\}} f)(x)
+\]
+has nonnegative coefficients and its constant Hessian matrix $H_{ik} := \nabla^2 g_{ik} \in \R^{n\times n}$ has at most one positive eigenvalue.
+
+\begin{proof}[Proof of Theorem~\ref{thm:lorentzian}]
+For $n = 1$, $f(z_1) = P z_1$ and $\ell_1(z) = P z_1$, so $\frac{z_1 P}{\ell_1(z)} = 1$ and $M(f) = (P)$ has rank $1$; the theorem holds trivially. Assume $n \ge 2$.
+
+Because all coefficients of $f$ are nonnegative, every entry $M_{ik} = \partial_k \partial^{[n]\setminus\{i\}} f$ is nonnegative, and $M_{ii} = \partial_1\cdots\partial_n f = P > 0$. Since $z \in \R_{>0}^n$, we have $\ell_i(z) = \sum_{k=1}^n M_{ik} z_k \ge M_{ii} z_i = P z_i > 0$ for every $i \in [n]$.
+
+Fix any pair of distinct indices $i, k \in [n]$ and let $g_{ik} = \partial^{[n]\setminus\{i,k\}} f$ with Hessian $H_{ik} = \nabla^2 g_{ik}$. By direct differentiation and Euler's identity for homogeneous polynomials of degrees $1$ and $2$:
+\begin{align*}
+  (H_{ik})_{ii} &= \partial_i^2 g_{ik} = \partial_i \partial^{[n]\setminus\{k\}} f = M_{ki}, \qquad
+  (H_{ik})_{kk} = \partial_k^2 g_{ik} = \partial_k \partial^{[n]\setminus\{i\}} f = M_{ik}, \\
+  (H_{ik})_{ik} &= \partial_i \partial_k g_{ik} = \partial_1\cdots\partial_n f = P, \\
+  (H_{ik} z)_i &= \partial_i g_{ik}(z) = (\partial^{[n]\setminus\{k\}} f)(z) = \ell_k(z), \qquad
+  (H_{ik} z)_k = \partial_k g_{ik}(z) = \ell_i(z).
+\end{align*}
+Moreover, $z^T H_{ik} z = 2 g_{ik}(z) \ge 2 P z_i z_k > 0$, because $g_{ik}$ has nonnegative coefficients and its $x_i x_k$ coefficient is $\partial_i\partial_k g_{ik} = P > 0$. Define the vector
+\[
+  u_{ik} := \ell_i(z) e_i - \ell_k(z) e_k \in \R^n.
+\]
+Then $u_{ik}$ is $H_{ik}$-orthogonal to $z$:
+\[
+  u_{ik}^T H_{ik} z = \ell_i(z)(H_{ik} z)_i - \ell_k(z)(H_{ik} z)_k = \ell_i(z)\ell_k(z) - \ell_k(z)\ell_i(z) = 0.
+\]
+Since $H_{ik}$ has at most one positive eigenvalue and $z^T H_{ik} z > 0$, Lemma~\ref{lem:sig1}(a) gives
+\begin{equation}\label{eq:pairwise}
+  0 \ge u_{ik}^T H_{ik} u_{ik} = \ell_i(z)^2 M_{ki} + \ell_k(z)^2 M_{ik} - 2 \ell_i(z)\ell_k(z) P.
+\end{equation}
+Notice that~\eqref{eq:pairwise} also holds (as an identity $0 = 0$) when $i = k$, because $M_{ii} = P$.
+
+Multiply~\eqref{eq:pairwise} by the strictly positive weight $\dfrac{z_i z_k}{\ell_i(z)^2 \ell_k(z)^2} > 0$ and sum over all ordered pairs $(i, k) \in [n]^2$:
+\begin{align*}
+  0 &\ge \sum_{i=1}^n \sum_{k=1}^n \frac{z_i z_k}{\ell_i(z)^2 \ell_k(z)^2}
+        \Big(\ell_i(z)^2 M_{ki} + \ell_k(z)^2 M_{ik} - 2 \ell_i(z)\ell_k(z) P\Big) \\
+    &= \sum_{k=1}^n \frac{z_k}{\ell_k(z)^2}\sum_{i=1}^n M_{ki} z_i
+       + \sum_{i=1}^n \frac{z_i}{\ell_i(z)^2}\sum_{k=1}^n M_{ik} z_k
+       - 2 P \left(\sum_{i=1}^n \frac{z_i}{\ell_i(z)}\right)^2.
+\end{align*}
+Substituting $\sum_{k=1}^n M_{ik} z_k = \ell_i(z)$ (and symmetrically $\sum_{i=1}^n M_{ki} z_i = \ell_k(z)$) collapses the first two double sums to $2 \sum_{i=1}^n \frac{z_i}{\ell_i(z)}$:
+\begin{equation}\label{eq:collapse}
+  2 \sum_{i=1}^n \frac{z_i}{\ell_i(z)} \le 2 P \left(\sum_{i=1}^n \frac{z_i}{\ell_i(z)}\right)^2.
+\end{equation}
+Since $\sum_{i=1}^n \frac{z_i}{\ell_i(z)} > 0$, dividing~\eqref{eq:collapse} by $2 \sum_{i=1}^n \frac{z_i}{\ell_i(z)}$ yields~\eqref{eq:lorentzian-hm}:
+\[
+  \sum_{i=1}^n \frac{z_i P}{\ell_i(z)} \ge 1.
+\]
+
+We now prove the equivalence of (a), (b), and (c).
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textup{(a) $\Rightarrow$ (b):} If equality holds in~\eqref{eq:lorentzian-hm} at $z$, then equality holds in~\eqref{eq:collapse}. Since every weight $\frac{z_i z_k}{\ell_i(z)^2 \ell_k(z)^2}$ is strictly positive and every term~\eqref{eq:pairwise} is nonpositive, we must have $u_{ik}^T H_{ik} u_{ik} = 0$ for all $i \ne k$. By Lemma~\ref{lem:sig1}(b), this forces $H_{ik} u_{ik} = 0$. Evaluating the $k$-th coordinate of $H_{ik} u_{ik} = 0$ yields
+  \[
+    0 = (H_{ik} u_{ik})_k = \ell_i(z) (H_{ik})_{ki} - \ell_k(z) (H_{ik})_{kk} = \ell_i(z) P - \ell_k(z) M_{ik},
+  \]
+  so $M_{ik} = \frac{\ell_i(z)}{\ell_k(z)} P$ for all $i \ne k$ (and trivially for $i = k$).
+  \item \textup{(b) $\Rightarrow$ (c):} If $M_{ik} = \frac{\ell_i(z)}{\ell_k(z)} P$ for all $i, k$, then $M(f) = P\, u v^T$ with $u_i = \ell_i(z) > 0$ and $v_k = \ell_k(z)^{-1} > 0$, so $\rank(M(f)) = 1$.
+  \item \textup{(c) $\Rightarrow$ (a) identically on $\R_{>0}^n$:} Suppose $\rank(M(f)) = 1$, so $M(f) = a b^T$ for nonzero vectors $a, b \in \R^n$. Since $a_i b_i = M_{ii} = P > 0$ for every $i$, replacing $(a, b)$ by $(-a, -b)$ if necessary we may assume $a_1 > 0$. Then $b_k = M_{1k}/a_1 \ge 0$ for all $k$, and $a_k b_k = P > 0$ forces $a_k > 0$ and $b_k = P/a_k > 0$ for all $k \in [n]$. Hence $M_{ik} = P a_i / a_k$ for all $i, k$. For \emph{every} $x \in \R_{>0}^n$,
+  \[
+    \ell_i(x) = \sum_{k=1}^n M_{ik} x_k = P a_i \sum_{k=1}^n \frac{x_k}{a_k},
+    \qquad
+    \sum_{i=1}^n \frac{x_i P}{\ell_i(x)} = \sum_{i=1}^n \frac{x_i / a_i}{\sum_{k=1}^n x_k / a_k} = 1. \qedhere
+  \]
+\end{itemize}
+\end{proof}
+
+\begin{remark}[Why pairwise log-concavity $M_{ik} M_{ki} \le P^2$ alone is insufficient]\label{rem:tournament}
+By~\eqref{eq:pairwise} and the AM-GM inequality, the Lorentzian signature condition implies the $2\times 2$ determinant bound $M_{ik} M_{ki} \le P^2$ for every pair $(i,k)$ (since $2\ell_i\ell_k\sqrt{M_{ik}M_{ki}} \le \ell_i^2 M_{ki} + \ell_k^2 M_{ik} \le 2\ell_i\ell_k P$). One might ask whether the weaker condition $M_{ii} = P$ and $M_{ik} M_{ki} \le P^2$ already suffices for $\sum_i P/S_i \ge 1$, $\min_i S_i \le nP$, or $\rho(M) \le nP$. It does not: consider the $3\times 3$ positive tournament matrix
+\[
+  B := \begin{pmatrix} 1 & 2 & 1/2 \\ 1/2 & 1 & 2 \\ 2 & 1/2 & 1 \end{pmatrix}.
+\]
+Here $B_{ii} = 1$ and $B_{ik} B_{ki} = 1$ for all $i, k$, yet every row sum is $S_i = 7/2 > 3$, yielding $\sum_{i=1}^3 1/S_i = 6/7 < 1$, $\min_i S_i = 7/2 > 3$, and $\rho(B) = 7/2 > 3$. The coupled signature-one inequality~\eqref{eq:pairwise} fails for $B$ because $S_1^2 B_{21} + S_2^2 B_{12} = (49/4)(5/2) > 2(49/4)$. Thus the full signature-one structure of the Hessians $H_{ik}$ is genuinely necessary.
+\end{remark}
+
+\section{Resolution of Merris's Conjecture and Mixed Volume Corollaries}\label{sec:perm}
+
+\begin{proof}[Proof of Theorem~\ref{thm:merris}]
+For $n = 1$, $A = (a_{11})$ with $a_{11} \ge 0$, $\per(A) = a_{11}$, $\padj(A) = (1)$, $\padj(A)\,A = (a_{11})$, and all parts hold immediately. Assume $n \ge 2$.
+
+Consider the homogeneous degree-$n$ polynomial $f_A(z) := \prod_{r=1}^n \sum_{k=1}^n a_{rk} z_k$. Expanding the product shows that
+\begin{align*}
+  \partial_1\cdots\partial_n f_A &= \per(A), \\
+  M_{ik} = \partial_k \partial^{[n]\setminus\{i\}} f_A &= \sum_{j=1}^n \per(A(j \mid i)) a_{jk} = (\padj(A)\,A)_{i,k} = \per(a_1,\dots,\underset{\text{col } i}{a_k},\dots,a_n),
+\end{align*}
+so $M(f_A) = \padj(A)\,A$, and for any $z \in \R_{>0}^n$ with $w := A z$,
+\[
+  \ell_i(z) = (\partial^{[n]\setminus\{i\}} f_A)(z) = \sum_{k=1}^n M_{ik} z_k = \per(a_1,\dots,\underset{\text{col } i}{w},\dots,a_n) = S_i(A; w).
+\]
+Furthermore, for each distinct pair $i \ne k$, writing $C_{ik}$ for the $n\times(n-2)$ matrix obtained by deleting columns $i$ and $k$ from $A$, the quadratic form $g_{ik}(x) = (\partial^{[n]\setminus\{i,k\}} f_A)(x)$ satisfies
+\begin{equation}\label{eq:gik-perm}
+  2 g_{ik}(x) = x^T H_{ik} x = \per(A x, A x, C_{ik}) = Q_{C_{ik}}(A x, A x),
+\end{equation}
+where $Q_{C_{ik}}(x', y') := \per(x', y', C_{ik})$. By Proposition~\ref{prop:alexandrov}, $Q_{C_{ik}}$ has at most one positive eigenvalue on $\R^n$, and hence the pulled-back symmetric matrix $H_{ik} = A^T G_{C_{ik}} A$ has at most one positive eigenvalue (by Sylvester's inertia monotonicity under congruence). Thus every step of the proof of Theorem~\ref{thm:lorentzian} applies to $f_A$ completely self-containedly, without invoking general Lorentzian polynomial theory.
+
+\smallskip
+\noindent\textbf{Proof of (a).} Assume $\per(A) > 0$. Setting $z = \one$ (so $w = A\one = r$) in Theorem~\ref{thm:lorentzian} gives $\sum_{i=1}^n \per(A)/S_i(A; r) \ge 1$, with equality if and only if $\rank(\padj(A)\,A) = 1$.
+
+Now suppose $A \in \R_{>0}^{n\times n}$ is strictly positive. If $\rank(A) = 1$, then $\padj(A)\,A$ has rank $1$ and equality holds. Conversely, suppose equality holds in~\eqref{eq:perm-hm}. As shown in the proof of Theorem~\ref{thm:lorentzian}, for every $i \ne k$ the vector $u_{ik} = S_i e_i - S_k e_k$ (where $S_i = S_i(A; r)$) satisfies $u_{ik}^T H_{ik} \one = 0$ and $u_{ik}^T H_{ik} u_{ik} = 0$. Setting $y_{ik} := A u_{ik} = S_i a_i - S_k a_k$, equation~\eqref{eq:gik-perm} gives
+\[
+  Q_{C_{ik}}(y_{ik}, r) = u_{ik}^T H_{ik} \one = 0 \qquad \text{and} \qquad Q_{C_{ik}}(y_{ik}, y_{ik}) = u_{ik}^T H_{ik} u_{ik} = 0.
+\]
+Since $A > 0$, both $r$ and every column of $C_{ik}$ are strictly positive, so $Q_{C_{ik}}(r, r) > 0$ and Proposition~\ref{prop:alexandrov} guarantees that $Q_{C_{ik}}$ has exact inertia $(1, n-1, 0)$ (trivial kernel). Lemma~\ref{lem:sig1}(b) therefore forces $y_{ik} = 0$, i.e., $S_i a_i = S_k a_k$ for all $i \ne k$. Thus all columns of $A$ are positive scalar multiples of $a_1$, proving $\rank(A) = 1$.
+
+\smallskip
+\noindent\textbf{Proof of (b).} Assume first that $A \in \R_{>0}^{n\times n}$. Then $P = \per(A) > 0$ and every entry of $M = \padj(A)\,A$ is strictly positive. By the Perron-Frobenius theorem, the spectral radius $\rho := \rho(M) > 0$ is an eigenvalue of $M$ possessing a strictly positive right eigenvector $v \in \R_{>0}^n$, so
+\[
+  \ell_i(v) = (M v)_i = \rho v_i \qquad (i = 1,\dots,n).
+\]
+Applying Theorem~\ref{thm:lorentzian} to $f_A$ at $z = v \in \R_{>0}^n$ yields
+\[
+  1 \le \sum_{i=1}^n \frac{v_i P}{\ell_i(v)} = \sum_{i=1}^n \frac{v_i P}{\rho v_i} = \frac{n P}{\rho},
+\]
+and therefore $\rho(\padj(A)\,A) \le n \per(A)$. For a general nonnegative matrix $A \in \R_{\ge 0}^{n\times n}$ (possibly with $\per(A) = 0$), let $A_\varepsilon := A + \varepsilon J_n \in \R_{>0}^{n\times n}$ for $\varepsilon > 0$. As $\varepsilon \downarrow 0$, $\padj(A_\varepsilon)\,A_\varepsilon \to \padj(A)\,A$ and $\per(A_\varepsilon) \to \per(A)$; since the spectral radius is continuous on $\C^{n\times n}$, taking $\varepsilon \downarrow 0$ gives $\rho(\padj(A)\,A) \le n \per(A)$.
+
+\smallskip
+\noindent\textbf{Proof of (c).} Let $A \in \R_{\ge 0}^{n\times n}$ be row-stochastic ($r = A\one = \one$) with $\per(A) > 0$. Then $S_i(A; r) = S_i(A) = \sum_{j=1}^n \per(A(j \mid i)) > 0$, and part~(a) gives
+\[
+  1 \le \sum_{i=1}^n \frac{\per(A)}{S_i(A)} \le \frac{n \per(A)}{\min_{1 \le i \le n} S_i(A)},
+\]
+whence $\min_{1 \le i \le n} S_i(A) \le n \per(A)$. Every $A \in \Omega_n$ automatically has $\per(A) > 0$ by the Birkhoff-von Neumann theorem (at least one permutation matrix enters with positive weight in its convex decomposition). Since $A \in \Omega_n \implies A^T \in \Omega_n$, applying~\eqref{eq:merris-resolved} to $A^T$ yields the row-sum version.
+
+\smallskip
+\noindent\textbf{Proof of (d).} Let $A \in \Omega_n$ (so $P = \per(A) > 0$ and $S_i = S_i(A) > 0$). Suppose first that $\min_i S_i = n P$, i.e., $S_i \ge n P$ for all $i \in [n]$. Then
+\[
+  1 \le \sum_{i=1}^n \frac{P}{S_i} \le \sum_{i=1}^n \frac{P}{n P} = 1.
+\]
+Hence equality holds throughout: $S_i = n P$ for every $i \in [n]$, and equality holds in~\eqref{eq:perm-hm}. By Theorem~\ref{thm:lorentzian}(b), every entry of $M = \padj(A)\,A$ satisfies $M_{ik} = \frac{S_i}{S_k} P = P$, i.e., $\padj(A)\,A = \per(A)\,\one\one^T$. Conversely, if $\padj(A)\,A = \per(A)\,\one\one^T$, multiplying on the right by $\one$ gives $S_i = (\padj(A)\,A\one)_i = n \per(A)$ for every $i \in [n]$, so $\min_i S_i = n \per(A)$.
+
+If $A \in \Omega_n$ is nonsingular, then $\one^T A = \one^T$ implies $\one^T A^{-1} = \one^T$, so right-multiplying~\eqref{eq:merris-eq} by $A^{-1}$ shows $\padj(A)\,A = \per(A)\,\one\one^T \iff \padj(A) = \per(A)\,\one\one^T$. If $A \in \Omega_n \cap \R_{>0}^{n\times n}$ satisfies equality in~\eqref{eq:merris-resolved}, then equality holds in~\eqref{eq:perm-hm}, so part~(a) gives $\rank(A) = 1$; the unique rank-$1$ matrix in $\Omega_n$ is $J_n = \frac{1}{n}\one\one^T$.
+
+Finally, for $n \ge 2$ and any $n$-cycle permutation matrix $P_n$, let $C_n = \frac{1}{2}(I_n + P_n) \in \partial\Omega_n$. By permutation invariance, index rows and columns by $\Z/n\Z$ with $(P_n)_{r, r+1} = 1$. The bipartite support of $C_n$ is a single $2n$-cycle with exactly two perfect matchings ($I_n$ and $P_n$), each of weight $2^{-n}$, so $\per(C_n) = 2^{1-n}$. For any $j, i \in \Z/n\Z$, deleting row $j$ and column $i$ forces a unique perfect matching of $C_n(j \mid i)$: column $j+1$ loses its neighbor row $j$ and must match row $j+1$, inductively forcing every column $r$ along the forward cyclic arc $j+1, j+2, \dots, i-1$ to match row $r$ via $I_n$, while row $i$ loses column $i$ and inductively forces every row $r$ along the complementary arc $i, i+1, \dots, j-1$ to match column $r+1$ via $P_n$ (when $i = j$, the first arc covers all $n-1$ remaining rows and columns). Each of the $n-1$ matched edges has weight $1/2$, so $\per(C_n(j \mid i)) = 2^{1-n}$ for all $j, i$. Hence $\padj(C_n) = 2^{1-n}\,\one\one^T$ and $\padj(C_n)\,C_n = 2^{1-n}\,\one(\one^T C_n) = \per(C_n)\,\one\one^T$.
+\end{proof}
+
+\begin{remark}[Nonnegativity is essential]\label{rem:signed}
+Theorem~\ref{thm:merris}(c) fails if entrywise nonnegativity is dropped, even for affine doubly stochastic matrices with positive permanent and all $S_i > 0$. Consider the $3\times 3$ circulant matrix
+\[
+  A_{\mathrm{sign}} := \begin{pmatrix} -1/3 & 2/3 & 2/3 \\ 2/3 & -1/3 & 2/3 \\ 2/3 & 2/3 & -1/3 \end{pmatrix}.
+\]
+Every row sum and column sum of $A_{\mathrm{sign}}$ equals $1$, $\per(A_{\mathrm{sign}}) = (-1/3)^3 + 2(2/3)^3 + 3(-1/3)(2/3)^2 = 1/9 > 0$, yet every column-minor sum equals $S_i(A_{\mathrm{sign}}) = 1 = 9 \per(A_{\mathrm{sign}}) > 3 \per(A_{\mathrm{sign}})$, giving $\sum_{i=1}^3 \per(A_{\mathrm{sign}})/S_i = 1/3 < 1$.
+\end{remark}
+
+\begin{remark}[Markov interpretation and nilpotency when $\per(A) = 0$]
+When $A \in \R_{\ge 0}^{n\times n}$ has $\per(A) > 0$, the rescaled matrix $T(A) := \diag(S(A; r))^{-1} \padj(A)\,A$ is row-stochastic with diagonal entries $T_{ii} = \per(A)/S_i(A; r)$, so~\eqref{eq:perm-hm} states concisely that $\tr(T(A)) \ge 1$. At the opposite extreme $\per(A) = 0$, Theorem~\ref{thm:merris}(b) yields $\rho(\padj(A)\,A) = 0$, meaning $\padj(A)\,A$ is necessarily nilpotent (consistent with the Frobenius-Konig zero block structure of matrices with vanishing permanent).
+\end{remark}
+
+\begin{proof}[Proof of Theorem~\ref{thm:mixed}]
+(a) Let $A_1,\dots,A_n \in \C^{n\times n}$ be positive semidefinite Hermitian matrices. The volume polynomial
+\[
+  f(z_1,\dots,z_n) := \det\!\left(\sum_{k=1}^n z_k A_k\right) = \sum_{i_1,\dots,i_n=1}^n D(A_{i_1},\dots,A_{i_n})\, z_{i_1}\cdots z_{i_n}
+\]
+is homogeneous of degree $n$ and real-stable (see Gurvits~\cite{Gurvits2008} and Branden-Huh~\cite[Proposition~2.2 and Theorem~2.10]{BrandenHuh2020}), hence Lorentzian. By multilinearity and symmetry of the mixed discriminant,
+\[
+  \partial_1\cdots\partial_n f = n!\,D(A_1,\dots,A_n) > 0, \qquad
+  (\partial^{[n]\setminus\{i\}} f)(z) = n!\,D(A_1,\dots,A_{i-1}, A(z), A_{i+1},\dots,A_n).
+\]
+Applying Theorem~\ref{thm:lorentzian} cancels the common factor $n!$ and yields the stated harmonic-mean inequality; setting $z = \one$ and bounding the harmonic mean below by the minimum gives $\min_i D(A_1,\dots,A,\dots,A_n) \le n D(A_1,\dots,A_n)$.
+
+(b) Let $K_1,\dots,K_n \subset \R^n$ be nonempty compact convex bodies. By Minkowski's theorem~\cite[Theorem~5.1.7]{Schneider2014}, the volume polynomial
+\[
+  f(z_1,\dots,z_n) := \vol_n\!\left(\sum_{k=1}^n z_k K_k\right) = \sum_{i_1,\dots,i_n=1}^n V(K_{i_1},\dots,K_{i_n})\, z_{i_1}\cdots z_{i_n}
+\]
+is homogeneous of degree $n$, and by Branden-Huh~\cite[Theorem~4.1]{BrandenHuh2020} (equivalently, directly from the Alexandrov-Fenchel signature property~\cite[Theorem~7.3.1]{Schneider2014}) $f$ is Lorentzian. Again $\partial_1\cdots\partial_n f = n!\,V(K_1,\dots,K_n) > 0$ and $(\partial^{[n]\setminus\{i\}} f)(z) = n!\,V(K_1,\dots,K_{i-1}, K(z), K_{i+1},\dots,K_n)$, so Theorem~\ref{thm:lorentzian} immediately yields both inequalities.
+\end{proof}
+
+\section{Exponential Separation Between Arithmetic and Harmonic Means}\label{sec:sep}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{fig_separation.pdf}
+  \caption{Separation between the Holens-Djokovic arithmetic-mean ratio, the harmonic-mean sum $H(A_m)$, and Merris's minimum-column ratio on the closed-form family $A_m \in \Omega_{3m+5}$ of Theorem~\ref{thm:separation}. Panel~(a) shows the exponential $\Theta(2^{n/3}/n^2)$ blowup of the Holens-Djokovic ratio (exceeding $1$ at $m=2, n=11$ with exact value $543/484$) alongside $H(A_m) \uparrow L_\infty \approx 1.2360$ and the decaying Merris ratio. Panel~(b) displays the normalized column profile $S_i(A_m)/(n\per(A_m))$ for $m=2$ and $m=3$.}
+  \label{fig:separation}
+\end{figure}
+
+\begin{proof}[Proof of Theorem~\ref{thm:separation}]
+First verify that $A_m \in \Omega_{3m+5}$: rows in $R_0$ have sum $2(\frac{1}{3}) + \frac{1}{3} = 1$; rows in $R_b$ ($1 \le b \le m$) have sum $\frac{2}{3} + \frac{1}{3} = 1$; rows in $R_{m+1}$ have sum $3(\frac{1}{3}) = 1$. Columns in $C_0$ have sum $3(\frac{1}{3}) = 1$; columns in $C_b$ ($1 \le b \le m$) have sum $\frac{1}{3} + \frac{2}{3} = 1$; columns in $C_{m+1}$ have sum $\frac{1}{3} + 2(\frac{1}{3}) = 1$.
+
+View the intermediate blocks $R_1,\dots,R_m$ and $C_1,\dots,C_m$ as three parallel \emph{tracks} indexed by $t \in \{1, 2, 3\}$: at block $b$, track $t$ has a diagonal edge $(R_b, t) \to (C_b, t)$ of weight $2/3$ and a rightward crossing edge $(R_b, t) \to (C_{b+1}, t)$ of weight $1/3$. Whenever $k \in \{0, 1, 2\}$ tracks cross from $R_{b-1}$ into $C_b$ and the same $k$ tracks cross out from $R_b$ into $C_{b+1}$, the remaining $3 - k$ tracks must use the diagonal edges $(R_b, s) \to (C_b, s)$, yielding a deterministic per-block transfer weight
+\[
+  w_k := \left(\frac{2}{3}\right)^{3-k}\left(\frac{1}{3}\right)^k = \frac{2^{3-k}}{27} \qquad (w_0 = \tfrac{8}{27},\; w_1 = \tfrac{4}{27},\; w_2 = \tfrac{2}{27}).
+\]
+
+\smallskip
+\noindent\textbf{(a) Exact permanent.} In any perfect matching of $A_m$, the $2$ columns of $C_0$ have neighbors only in $R_0$ and match $2$ of the $3$ rows of $R_0$ in $3 \cdot 2 = 6$ ways (weight $(1/3)^2$), leaving a unique track $t \in \{1,2,3\}$ to cross $(R_0, t) \to (C_1, t)$ (weight $1/3$). This single crossing track propagates rigidly across blocks $b = 1,\dots,m$ with weight $w_1^m = (4/27)^m$, arriving at $(C_{m+1}, t)$. The remaining $2$ columns of $C_{m+1}$ match the $2$ rows of $R_{m+1}$ in $2! = 2$ ways (weight $(1/3)^2$). Therefore
+\[
+  \per(A_m) = 6 \cdot \frac{1}{3^3} \cdot \left(\frac{4}{27}\right)^m \cdot 2 \cdot \frac{1}{3^2} = \frac{12 \cdot 4^m}{3^{3m+5}} = \frac{4^{m+1}}{3^{3m+4}}.
+\]
+
+\smallskip
+\noindent\textbf{(b) Exact column-minor sums $S_c(A_m) = \sum_{j=1}^n \per(A_m(j \mid c))$.}
+
+\emph{Case 1: $c \in C_0$ ($2$ symmetric columns).} Deleting $c$ leaves $1$ column in $C_0$. Partition the deleted row $j$ by its block:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item $j \in R_0$ ($3$ choices): $R_0\setminus\{j\}$ has $2$ rows, so $C_0\setminus\{c\}$ matches $1$ of them ($2$ ways, weight $1/3$), sending $1$ track through blocks $1,\dots,m$ (weight $w_1^m$) and ending with $2/9$ in $R_{m+1}$. Contribution: $3 \cdot 2 \cdot \frac{1}{3^2} \cdot w_1^m \cdot \frac{2}{9} = 3 \per(A_m)$.
+  \item $j \in R_b$ ($1 \le b \le m$): $C_0\setminus\{c\}$ matches $1$ row of $R_0$ on some track $u$ (weight $1/3$), sending the other $2$ tracks $S = \{1,2,3\}\setminus\{u\}$ into $C_1$ (weight $(1/3)^2$). These $2$ tracks propagate through blocks $1,\dots,b-1$ (weight $w_2^{b-1}$). At block $b$, column $(C_b, u)$ matches $(R_b, u)$ (weight $2/3$), so the deleted row $j$ must lie in $S$ ($2$ choices of $j$ for each of the $3$ choices of $u$, giving $6$ pairs $(u, j)$), and the remaining track in $S\setminus\{j\}$ crosses to $C_{b+1}$ (weight $1/3$). From block $b+1$ to $m$, $1$ track propagates (weight $w_1^{m-b}$), ending with $2/9$ at $R_{m+1}$. Contribution for fixed $b$:
+  \[
+    6 \cdot \frac{1}{3^3} \cdot \left(\frac{2}{27}\right)^{b-1} \cdot \frac{2}{9} \cdot \left(\frac{4}{27}\right)^{m-b} \cdot \frac{2}{9} = 3 \cdot 2^{-b} \per(A_m).
+  \]
+  Summing over $b = 1,\dots,m$ gives $3(1 - 2^{-m}) \per(A_m)$.
+  \item $j \in R_{m+1}$ ($2$ choices): $2$ tracks cross all the way from $R_0$ ($3$ choices for $u$) to $C_{m+1}$ (weight $w_2^m$), leaving $1$ column in $C_{m+1}$ to match the $1$ row in $R_{m+1}\setminus\{j\}$ (weight $1/3$). Contribution: $2 \cdot 3 \cdot \frac{1}{3^3} \cdot w_2^m \cdot \frac{1}{3} = \frac{3}{2^{m+1}} \per(A_m)$.
+\end{itemize}
+Summing the three regimes yields $S_c(A_m)/\per(A_m) = 3 + 3(1 - 2^{-m}) + 3 \cdot 2^{-m-1} = 6 - 3 \cdot 2^{-m-1}$.
+
+\emph{Case 2: $c = (C_{b+1}, t_0) \in C_{b+1}$ ($0 \le b \le m$, $3$ symmetric columns per block).} Again partition the deleted row $j$:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item $j \in R_0$ ($3$ choices): $C_0$ matches all of $R_0\setminus\{j\}$ ($2!$ ways, weight $(1/3)^2$), sending $0$ tracks into $C_1$. Hence blocks $1,\dots,b$ use all $3$ diagonals (weight $w_0^b$), and $0$ tracks cross from $R_b$ to $C_{b+1}$. The remaining $2$ columns of $C_{b+1}\setminus\{c\}$ force $1$ crossing track from $R_{b+1}$ onward (if $b < m$: weight $w_1^{m-b} \cdot \frac{2}{9}$; if $b = m$: $C_{m+1}\setminus\{c\}$ matches $R_{m+1}$ directly with weight $\frac{2}{9} = w_1^0 \cdot \frac{2}{9}$). Contribution:
+  \[
+    3 \cdot 2 \cdot \frac{1}{3^2} \cdot \left(\frac{8}{27}\right)^b \cdot \left(\frac{4}{27}\right)^{m-b} \cdot \frac{2}{9} = 3 \cdot 2^b \per(A_m).
+  \]
+  \item $j \in R_a$ with $1 \le a \le b$ (empty when $b = 0$): $1$ track $t$ crosses from $R_0$ to $C_a$ ($6$ ways for $(t, R_0\text{-matching})$, weight $(1/3)^3 \cdot w_1^{a-1}$). At block $a$, deleting $j$ absorbs track $t$ (forcing $j = (R_a, t)$), the other $2$ diagonals contribute $(2/3)^2$, and $0$ tracks cross into $C_{a+1}$; blocks $a+1,\dots,b$ contribute $w_0^{b-a}$, and everything right of $C_{b+1}$ contributes $w_1^{m-b} \cdot \frac{2}{9}$. Contribution for fixed $a$:
+  \[
+    6 \cdot \frac{1}{3^3} \cdot \left(\frac{4}{27}\right)^{a-1} \cdot \frac{4}{9} \cdot \left(\frac{8}{27}\right)^{b-a} \cdot \left(\frac{4}{27}\right)^{m-b} \cdot \frac{2}{9} = 3 \cdot 2^{b-a} \per(A_m).
+  \]
+  Summing over $a = 1,\dots,b$ gives $3(2^b - 1) \per(A_m)$.
+  \item $j \in R_a$ with $b+1 \le a \le m$ (empty when $b = m$): $1$ track $t \ne t_0$ crosses from $R_0$ into $C_{b+1}\setminus\{c\}$ ($2$ choices of $t$, $2!$ ways in $R_0$, weight $(1/3)^3 \cdot w_1^b$). In $C_{b+1}\setminus\{c\}$, only the third track $u \notin \{t_0, t\}$ remains, matching $(R_{b+1}, u)$ (weight $2/3$) and sending $2$ tracks $\{t_0, t\}$ rightward; blocks $b+1,\dots,a-1$ have $2$ crossing tracks (weight $w_2^{a-b-1}$), block $a$ deletes $j \in \{t_0, t\}$ ($2$ choices) and emits $1$ track (weight $\frac{2}{3}\cdot\frac{1}{3}$), and blocks $a+1,\dots,m$ plus $R_{m+1}$ contribute $w_1^{m-a} \cdot \frac{2}{9}$. Contribution for fixed $a$:
+  \[
+    2 \cdot 2 \cdot 2 \cdot \frac{1}{3^3} \cdot \left(\frac{4}{27}\right)^b \cdot \left(\frac{2}{27}\right)^{a-b-1} \cdot \frac{2}{9} \cdot \left(\frac{4}{27}\right)^{m-a} \cdot \frac{2}{9} = 2^{b+2-a} \per(A_m).
+  \]
+  Summing over $a = b+1,\dots,m$ gives $(4 - 2^{b+2-m})\per(A_m)$ (which also equals $0$ when $b = m$).
+  \item $j \in R_{m+1}$ ($2$ choices): $1$ track $t \ne t_0$ reaches $C_{b+1}\setminus\{c\}$ ($2 \cdot 2!$ ways, weight $(1/3)^3 \cdot w_1^b$), then $2$ tracks propagate through blocks $b+1,\dots,m$ (weight $w_2^{m-b}$), leaving $1$ column of $C_{m+1}$ to match $R_{m+1}\setminus\{j\}$ (weight $1/3$). Contribution:
+  \[
+    2 \cdot 2 \cdot 2 \cdot \frac{1}{3^3} \cdot \left(\frac{4}{27}\right)^b \cdot \left(\frac{2}{27}\right)^{m-b} \cdot \frac{1}{3} = 2^{b+1-m} \per(A_m).
+  \]
+\end{itemize}
+Summing all four regimes for every $0 \le b \le m$ gives
+\[
+  \frac{S_c(A_m)}{\per(A_m)} = 3 \cdot 2^b + 3(2^b - 1) + (4 - 2^{b+2-m}) + 2^{b+1-m} = 3 \cdot 2^{b+1} + 1 - 2^{b+1-m}.
+\]
+
+\smallskip
+\noindent\textbf{(c) Holens-Djokovic ratio.} Summing the column ratios over the $2$ columns of $C_0$ and the $3$ columns in each block $C_{b+1}$ ($0 \le b \le m$), and using $\sum_{b=0}^m 2^{b+1} = 2^{m+2} - 2$ and $\sum_{b=0}^m 2^{b+1-m} = 4 - 2^{1-m}$, we obtain
+\begin{align*}
+  \frac{\sigma_{n-1}(A_m)}{\per(A_m)}
+  &= 2\!\left(6 - \frac{3}{2^{m+1}}\right) + 3 \sum_{b=0}^m \left(3 \cdot 2^{b+1} + 1 - 2^{b+1-m}\right) \\
+  &= \left(12 - 3 \cdot 2^{-m}\right) + 9(2^{m+2} - 2) + 3(m+1) - 3(4 - 2^{1-m}) \\
+  &= 36 \cdot 2^m + 3m - 15 + 3 \cdot 2^{-m}.
+\end{align*}
+Dividing by $n^2 = (3m+5)^2$ yields the stated ratio, which equals $\frac{543}{484} \approx 1.1219$ at $m = 2$ ($n = 11$). By induction on $m \ge 2$, $36 \cdot 2^m > 9m^2 + 27m + 40$ (at $m = 2$, $144 > 130$; passing from $m$ to $m+1$ doubles the left side while increasing the right side by $18m + 36 \le 36 \cdot 2^m$), whence $36 \cdot 2^m + 3m - 15 + 3 \cdot 2^{-m} > (3m+5)^2$ for every $m \ge 2$.
+
+\smallskip
+\noindent\textbf{(d) Merris ratio.} For $m = 0$, $S_{\mathrm{left}}/\per = 9/2 < 5 = S_0/\per$; for $m \ge 1$, $S_b/\per$ is strictly increasing in $b$ and $S_0/\per = 7 - 2^{1-m} \ge 6 > 6 - 3 \cdot 2^{-m-1} = S_{\mathrm{left}}/\per$. Thus the minimum is always attained on $C_0$, giving $\min_i S_i(A_m)/(n\per(A_m)) = (6 - 3\cdot 2^{-m-1})/(3m+5) < 1$.
+
+\smallskip
+\noindent\textbf{(e) Strict monotonicity and limit of $H(A_m)$.} We have
+\[
+  H(A_m) = \frac{2}{6 - 3 \cdot 2^{-m-1}} + \sum_{b=0}^m \frac{3}{3 \cdot 2^{b+1} + 1 - 2^{b+1-m}}.
+\]
+At $m = 0$, $H(A_0) = \frac{4}{9} + \frac{3}{5} = \frac{47}{45}$, and at $m = 1$, $H(A_1) = \frac{8}{21} + \frac{1}{2} + \frac{3}{11} = \frac{533}{462} > \frac{47}{45}$. For every $m \ge 1$, passing from $m$ to $m+1$ adds the positive $(b = m+1)$ term $\frac{3}{3 \cdot 2^{m+2} - 1} > \frac{3}{12 \cdot 2^m} = \frac{1}{4} 2^{-m}$, while decreasing the left-cap term and the existing $0 \le b \le m$ terms. Bounding those decreases:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item Left-cap decrease: $\dfrac{3 \cdot 2^{-m-1}}{(6 - 3\cdot 2^{-m-1})(6 - 3\cdot 2^{-m-2})} \le \dfrac{3 \cdot 2^{-m-1}}{(21/4)(45/8)} = \dfrac{16}{315}\,2^{-m}$.
+  \item Block $b = 0$ decrease: $\dfrac{3 \cdot 2^{-m}}{(7 - 2^{1-m})(7 - 2^{-m})} \le \dfrac{3 \cdot 2^{-m}}{6 \cdot (13/2)} = \dfrac{1}{13}\,2^{-m}$.
+  \item Blocks $1 \le b \le m$ decrease: since $m \ge 1$, we have $2^{b+1-m} \le 2^b$ and $2^{b-m} \le 2^{b-1}$, so the denominators exceed $5 \cdot 2^b$ and $\frac{11}{2} \cdot 2^b$, yielding total decrease at most
+  \[
+    \sum_{b=1}^m \frac{3 \cdot 2^{b-m}}{(5 \cdot 2^b)(\frac{11}{2} \cdot 2^b)} = \frac{6}{55}\,2^{-m}\sum_{b=1}^m 2^{-b} < \frac{6}{55}\,2^{-m}.
+  \]
+\end{itemize}
+Therefore the combined decrease is strictly less than $\left(\frac{16}{315} + \frac{1}{13} + \frac{6}{55}\right) 2^{-m} = \frac{10667}{45045}\,2^{-m} < \frac{1}{4}\,2^{-m}$, proving $H(A_{m+1}) > H(A_m)$ for all $m \ge 0$. Finally, every summand satisfies $\frac{3}{3 \cdot 2^{b+1} + 1 - 2^{b+1-m}} \le \frac{3}{5} 2^{-b}$ uniformly in $m$, so dominated convergence yields $\lim_{m \to \infty} H(A_m) = L_\infty = \frac{1}{3} + \sum_{b=0}^\infty \frac{3}{3 \cdot 2^{b+1} + 1}$. Truncating the series at $b = 79$ with tail bound $\sum_{b=80}^\infty \frac{3}{3\cdot 2^{b+1}+1} < 2^{-80}$ certifies the 15-digit prefix $L_\infty = 1.235968292640071\dots$.
+\end{proof}
+
+\section{Formal Verification and Reproducibility}\label{sec:verification}
+
+To eliminate algebraic or numerical oversight, our results are accompanied by an open MIT-licensed four-layer verification repository available at \url{https://github.com/lluiseriksson/merris-permanent-conjecture-lorentzian-lean4}:
+\begin{enumerate}[label=\textup{(\arabic*)},itemsep=2pt]
+  \item \textbf{Pure-Init Lean 4.36.0 formalization} (\path{lean/MerrisLorentzian.lean} and \path{lean/AuditAxioms.lean}): compiles with \texttt{-DwarningAsError=true}, zero Mathlib dependencies, zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and all 15 audited declarations using only standard axioms subset of $\{\mathrm{propext}, \mathrm{Quot.sound}\}$ (no \texttt{Classical.choice}).
+  \item \textbf{Zero-float exact-$\Q$ and SymPy audit} (\texttt{verify/verify\_zero\_float.py}): self-enforces \texttt{AST\_AUDIT=(0,0,0)} (zero float literals, zero float imports, zero \texttt{float}/\texttt{round}/\texttt{eval} calls), verifies all symbolic polynomial identities, verifies Theorems~\ref{thm:lorentzian} through~\ref{thm:separation} over exact \texttt{fractions.Fraction} (including exact Sturm-sequence spectral-radius certification, exact $3\times 3$ and $4\times 4$ mixed discriminants, exact $3$D non-box zonotope mixed volumes, and exact sparse-DP verification of $A_m$ for $m = 0,\dots,4$, $n = 5,\dots,17$), and cross-checks all rational constants against \texttt{paper/main.tex}.
+  \item \textbf{50-digit \texttt{mpmath} check} (\texttt{verify/hp\_check.py}): certifies $L_\infty$ to 50 digits (tail $< 5.6 \times 10^{-76}$), checks $H(A_m)$ monotonicity up to $m = 200$, and verifies Theorems~\ref{thm:merris} and~\ref{thm:mixed} on transcendental Sinkhorn-scaled doubly stochastic matrices and positive definite mixed discriminants.
+  \item \textbf{Adversarial \texttt{pytest -W error} suite} (\texttt{tests/test\_adversarial.py}): verifies negative controls (Remark~\ref{rem:tournament} tournament matrix, Remark~\ref{rem:signed} signed circulant matrix, failure of the $\max$ variant on $A_1, A_2$, Holens-Djokovic failure on $A_2, A_3$, and interior perturbation breaking boundary equality $C_n$).
+\end{enumerate}
+
+Table~\ref{tab:lean-scope} states the exact, honest scope of what is machine-checked in Lean 4 versus what is proved analytically in the paper and verified symbolically/rationally in Python.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{6.5cm} >{\raggedright\arraybackslash}p{5.2cm} @{}}
+\toprule
+\textbf{Paper Result} & \textbf{Lean 4.36.0 Declaration} & \textbf{Exact Scope \& Axioms} \\
+\midrule
+Ordered field non-vacuity ($\Q$) & \texttt{instOrderedFieldQ} & Constructive $\Q$; \texttt{[propext, Quot.sound]} \\
+Lemma~\ref{lem:sig1} ($3\times 3$ Schur form) & \texttt{signature1\_negativity\_3x3}\newline \texttt{signature1\_kernel\_rigidity\_3x3}\newline \texttt{signature1\_block\_zero\_3x3} & Pure ordered-field $3\times 3$ Schur-complement negativity, kernel rigidity, and equality vanishing; \texttt{[propext]} \\
+Theorem~\ref{thm:lorentzian} (all $n \in \N$) & \texttt{harmonic\_mean\_master\_all\_n}\newline \texttt{harmonic\_mean\_equality\_iff\_all\_n}\newline \texttt{harmonic\_mean\_rank1\_sufficiency\_all\_n} & All dimensions $n \ge 1$ over any \texttt{OrderedField} given pairwise quadratic inequality; \texttt{[propext, Quot.sound]} \\
+Theorem~\ref{thm:merris}(b) (all $n \in \N$) & \texttt{spectral\_radius\_perron\_bound\_all\_n} & All $n \ge 1$ given positive eigenvector $v > 0$; \texttt{[propext]} \\
+Theorem~\ref{thm:merris}(c),(d) (all $n \in \N$) & \texttt{merris\_min\_column\_all\_n}\newline \texttt{merris\_equality\_iff\_all\_n} & All $n \ge 1$ deduction from harmonic mean to $\min_i S_i \le nP$ and uniform equality; \texttt{[propext, Quot.sound]} \\
+Proposition~\ref{prop:alexandrov} ($n = 3$) \& $n=2,3$ permanents & \texttt{alexandrov3\_nonpos\_of\_orth}\newline \texttt{perm2\_harmonic\_mean}\newline \texttt{perm3\_harmonic\_mean\_and\_merris} & End-to-end from raw matrix entries for all $2\times 2$ nonnegative and $3\times 3$ positive matrices; \texttt{[propext, Quot.sound]} \\
+Theorem~\ref{thm:separation}(c) (all $m \in \N$) & \texttt{identity\_chain\_hd\_exact\_all\_m}\newline \texttt{identity\_chain\_hd\_violates\_all\_m} & Exact closed-form sum identity and Holens-Djokovic violation $> 1$ for all $m \ge 2$; \texttt{[propext, Quot.sound]} \\
+\bottomrule
+\end{tabular}
+\caption{Exact 1-to-1 scope table between paper results and pure-Init Lean 4.36.0 declarations in \texttt{lean/MerrisLorentzian.lean}. Analytical steps outside the \texttt{Init}-only kernel (Courant-Fischer / Weyl eigenvalue continuity in Proposition~\ref{prop:alexandrov} for general $n \ge 4$, Perron-Frobenius existence in Theorem~\ref{thm:merris}(b), Lorentzianity of mixed discriminants and mixed volumes in Theorem~\ref{thm:mixed}, and the matching bijection in Theorem~\ref{thm:separation}(a) and~(b)) are proved in full in Sections~\ref{sec:prelim} through~\ref{sec:sep} and independently cross-checked over exact $\Q$ in \texttt{verify/verify\_zero\_float.py}.}
+\label{tab:lean-scope}
+\end{table}
+
+\appendix
+
+\section{Exact Rational Benchmark Certificates}\label{app:tables}
+
+All rational values reported in Tables~\ref{tab:chain} and~\ref{tab:benchmarks} are independently reproduced digit-for-digit by \texttt{verify/verify\_zero\_float.py} (with \texttt{AST\_AUDIT=(0,0,0)}) and verified to 50 digits by \texttt{verify/hp\_check.py}.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$m$ & $n$ & $\per(A_m)$ & HD ratio $\frac{\sigma_{n-1}(A_m)}{n^2 \per(A_m)}$ & Merris ratio $\frac{\min_i S_i(A_m)}{n \per(A_m)}$ & Harmonic sum $H(A_m)$ \\
+\midrule
+$0$ & $5$  & $4/81$           & $24/25$      & $9/10$    & $47/45$ \\
+$1$ & $8$  & $16/2187$        & $123/128$    & $21/32$   & $533/462$ \\
+$2$ & $11$ & $64/59049$       & $543/484$    & $45/88$   & $64451/53820$ \\
+$3$ & $14$ & $256/1594323$    & $2259/1568$  & $93/224$  & $3192649/2622600$ \\
+$4$ & $17$ & $1024/43046721$  & $9171/4624$  & $189/544$ & $461341319/376049520$ \\
+\bottomrule
+\end{tabular}
+\caption{Exact rational values for the Identity-Chain family $A_m \in \Omega_{3m+5}$ ($m = 0,\dots,4$) computed directly by sparse exact-$\Q$ permanent evaluation in \texttt{verify/verify\_zero\_float.py}. The Holens-Djokovic ratio exceeds $1$ for all $m \ge 2$, while the Merris ratio stays strictly below $1$ and $H(A_m)$ increases strictly toward $L_\infty = 1.23596829264007175864691197535816305421197538099363\dots$.}
+\label{tab:chain}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.0cm} >{\raggedright\arraybackslash}p{6.0cm} cc @{}}
+\toprule
+\textbf{Instance} & \textbf{Description} & \textbf{Harmonic sum $H$} & \textbf{Status} \\
+\midrule
+$J_n$ ($n=2,\dots,6$) & Barycenter of $\Omega_n$ & $1$ & Equality \\
+$C_n = \frac{1}{2}(I_n + P_n)$ ($n=2,\dots,7$) & Boundary $n$-cycle average & $1$ & Equality \\
+$\mathrm{PosDS}_{3\times 3}$ & Positive DS with rows $(1/2,1/3,1/6)$, $(1/3,1/2,1/6)$, $(1/6,1/6,2/3)$ & $2263/1863$ & Strict $> 1$ \\
+$J_2 \oplus J_2 \in \Omega_4$ & Singular block-diagonal DS & $2$ & Strict $> 1$ \\
+3D PD mixed discriminants & Three rational $3\times 3$ Gram matrices & $797394/694595$ & Strict $> 1$ \\
+3D zonotope mixed volumes & Three $5$-generator zonotopes in $\R^3$ ($V_0 = 161/3$) & $469721/432846$ & Strict $> 1$ \\
+$B$ (Remark~\ref{rem:tournament}) & Non-Lorentzian tournament ($B_{ik}B_{ki}=1$) & $6/7$ & Neg.\ control \\
+$A_{\mathrm{sign}}$ (Remark~\ref{rem:signed}) & Signed circulant $(-1/3, 2/3, 2/3)$ & $1/3$ & Neg.\ control \\
+\bottomrule
+\end{tabular}
+\caption{Summary of exact-$\Q$ positive benchmarks and adversarial negative controls certified in \texttt{verify/verify\_zero\_float.py} and \texttt{tests/test\_adversarial.py}.}
+\label{tab:benchmarks}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{Alexandrov1938}
+A.~D. Alexandrov,
+\emph{On the theory of mixed volumes of convex bodies IV: Mixed discriminants and mixed volumes},
+Mat. Sb. (N.S.) \textbf{3} (1938), 227-251 (Russian).
+
+\bibitem{BrandenHuh2020}
+P.~Branden and J.~Huh,
+\emph{Lorentzian polynomials},
+Ann. of Math. (2) \textbf{192} (2020), no.~3, 821-891.
+
+\bibitem{Chang1990}
+D.~K. Chang,
+\emph{On two permanental conjectures},
+Linear and Multilinear Algebra \textbf{26} (1990), no.~3, 207-213.
+
+\bibitem{CheonWanless2005}
+G.-S. Cheon and I.~M. Wanless,
+\emph{An update on Minc's survey of open problems involving permanents},
+Linear Algebra Appl. \textbf{403} (2005), 314-342.
+
+\bibitem{Djokovic1967}
+D.~Z. Djokovic,
+\emph{On a conjecture by van der Waerden},
+Mat. Vesnik \textbf{4}(19) (1967), 566-569.
+
+\bibitem{Egorychev1981}
+G.~P. Egorychev,
+\emph{The solution of van der Waerden's problem for permanents},
+Adv. in Math. \textbf{42} (1981), no.~3, 299-305.
+
+\bibitem{Falikman1981}
+D.~I. Falikman,
+\emph{Proof of the van der Waerden conjecture regarding the permanent of a doubly stochastic matrix},
+Mat. Zametki \textbf{29} (1981), no.~6, 931-938 (Russian).
+
+\bibitem{Gurvits2008}
+L.~Gurvits,
+\emph{Van der Waerden/Schrijver-Valiant like conjectures and stable (aka hyperbolic) homogeneous polynomials: one theorem for all},
+Electron. J. Combin. \textbf{15} (2008), no.~1, Research Paper R66.
+
+\bibitem{HeEtAl2026}
+G.~He, J.~Li, R.~Zuo, X.~Zeng, and Z.~Yang,
+\emph{IneqAgent: Agentic inequality proving in Lean with symbolic computation},
+preprint, arXiv:2610.20681 (October 14, 2026).
+
+\bibitem{Holens1964}
+D.~Holens,
+\emph{Two aspects of doubly stochastic matrices: Permutation matrices and the minimum of the permanent function},
+Master's thesis, University of Manitoba, 1964.
+
+\bibitem{Merris1973}
+R.~Merris,
+\emph{Research problems: The permanent of a doubly stochastic matrix},
+Amer. Math. Monthly \textbf{80} (1973), no.~7, 791-793.
+
+\bibitem{Minc1978}
+H.~Minc,
+\emph{Permanents},
+Encyclopedia of Mathematics and its Applications, Vol.~6, Addison-Wesley, Reading, MA, 1978.
+
+\bibitem{Minc1983}
+H.~Minc,
+\emph{Theory of permanents 1978-1981},
+Linear and Multilinear Algebra \textbf{12} (1983), 227-263.
+
+\bibitem{Minc1987}
+H.~Minc,
+\emph{Theory of permanents 1982-1985},
+Linear and Multilinear Algebra \textbf{21} (1987), 109-148.
+
+\bibitem{Schneider2014}
+R.~Schneider,
+\emph{Convex Bodies: The Brunn-Minkowski Theory},
+2nd expanded ed., Cambridge University Press, Cambridge, 2014.
+
+\bibitem{UdayanSomasundaram2021}
+D.~K. Udayan and K.~Somasundaram,
+\emph{The inequalities of Merris and Foregger for permanents},
+Symmetry \textbf{13} (2021), no.~10, 1782.
+
+\bibitem{vanLint1982}
+J.~H. van Lint,
+\emph{The van der Waerden conjecture: two proofs in one year},
+Math. Intelligencer \textbf{4} (1982), no.~2, 72-77.
+
+\bibitem{Wanless1999}
+I.~M. Wanless,
+\emph{The Holens-Djokovic conjecture on permanents fails!},
+Linear Algebra Appl. \textbf{286} (1999), 273-285.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,17 @@
+import MerrisLorentzian
+
+#print axioms MerrisLorentzian.instOrderedFieldQ
+#print axioms MerrisLorentzian.signature1_negativity_3x3
+#print axioms MerrisLorentzian.signature1_kernel_rigidity_3x3
+#print axioms MerrisLorentzian.signature1_block_zero_3x3
+#print axioms MerrisLorentzian.harmonic_mean_master_all_n
+#print axioms MerrisLorentzian.harmonic_mean_equality_iff_all_n
+#print axioms MerrisLorentzian.harmonic_mean_rank1_sufficiency_all_n
+#print axioms MerrisLorentzian.merris_min_column_all_n
+#print axioms MerrisLorentzian.merris_equality_iff_all_n
+#print axioms MerrisLorentzian.spectral_radius_perron_bound_all_n
+#print axioms MerrisLorentzian.alexandrov3_nonpos_of_orth
+#print axioms MerrisLorentzian.perm2_harmonic_mean
+#print axioms MerrisLorentzian.perm3_harmonic_mean_and_merris
+#print axioms MerrisLorentzian.identity_chain_hd_exact_all_m
+#print axioms MerrisLorentzian.identity_chain_hd_violates_all_m
