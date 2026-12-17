@@ -13,7 +13,7 @@
     6. Exact closed-form arithmetic-mean (Holens-Dokovic) separation identity and exponential
        violation for the Identity-Chain family A_m of order n = 3m + 5 for every m >= 2.
 
-  Zero Mathlib, zero sorry, zero admit, zero native_decide, axioms subset of {propext, Quot.sound}.
+  Pure-Init Lean 4.36.0; zero Mathlib; standard axioms subset of {propext, Quot.sound}.
 -/
 
 namespace MerrisLorentzian
